@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>電卓</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background-color: #f0f0f0;
+    }
+    .calculator {
+      background-color: #333;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    }
+    #display {
+      width: 100%;
+      height: 60px;
+      font-size: 2em;
+      text-align: right;
+      margin-bottom: 10px;
+      padding: 5px;
+      background-color: #eee;
+      border: none;
+      border-radius: 5px;
+    }
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    button {
+      width: 100%;
+      padding: 15px;
+      font-size: 1.2em;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    button:hover {
+      background-color: #ddd;
+    }
+    .operator {
+      background-color: #f1a33c;
+      color: white;
+    }
+    .operator:hover {
+      background-color: #d9912c;
+    }
+    .feature {
+      background-color: #5bc0de;
+      color: white;
+      font-size: 1em;
+    }
+    .feature:hover {
+      background-color: #31b0d5;
+    }
+  </style>
+</head>
+<body>
+<div class="calculator">
+  <input type="text" id="display" readonly>
+  <div class="buttons">
+    <button data-action="clear">C</button>
+    <button data-value="(">(</button>
+    <button data-value=")">)</button>
+    <button class="operator" data-value="/">/</button>
+    <button data-value="7">7</button>
+    <button data-value="8">8</button>
+    <button data-value="9">9</button>
+    <button class="operator" data-value="*">×</button>
+    <button data-value="4">4</button>
+    <button data-value="5">5</button>
+    <button data-value="6">6</button>
+    <button class="operator" data-value="-">-</button>
+    <button data-value="1">1</button>
+    <button data-value="2">2</button>
+    <button data-value="3">3</button>
+    <button class="operator" data-value="+">+</button>
+    <button data-value="0">0</button>
+    <button data-value=".">.</button>
+    <button data-action="delete">←</button>
+    <button class="operator" data-action="calculate">=</button>
+    <button class="feature" data-action="tax-rate">税率</button>
+    <button class="feature" data-action="tax-in">税込</button>
+    <button class="feature" data-action="tax-out">税抜</button>
+    <button class="feature" data-action="modulo">商余</button>
+  </div>
+</div>
+
+<script>
+class Calculator {
+  constructor(displayElement) {
+    this.display = displayElement;
+    this.expression = '';
+    this.taxRate = 0.1;
+  }
+
+  updateDisplay() {
+    this.display.value = this.expression;
+  }
+
+  appendValue(value) {
+    this.clearIfError();
+    this.expression += value;
+    this.updateDisplay();
+  }
+
+  clear() {
+    this.expression = '';
+    this.updateDisplay();
+  }
+
+  deleteLast() {
+    this.clearIfError();
+    this.expression = this.expression.slice(0, -1);
+    this.updateDisplay();
+  }
+
+  clearIfError() {
+    if (this.expression === 'Error' || this.expression.includes('余り')) {
+      this.expression = '';
+    }
+  }
+
+  evaluateExpression() {
+    try {
+      const result = new Function(`return ${this.expression}`)();
+      if (!isFinite(result) || isNaN(result)) throw new Error('Invalid Math');
+      return result;
+    } catch {
+      return null;
+    }
+  }
+
+  calculate() {
+    if (!this.expression) return;
+    const result = this.evaluateExpression();
+    this.expression = result !== null ? String(result) : 'Error';
+    this.updateDisplay();
+  }
+
+  setTaxRate() {
+    const input = prompt('税率を%で入力（例: 10）', String(this.taxRate * 100));
+    const parsed = Number(input);
+    if (input !== null && !isNaN(parsed) && parsed >= 0) {
+      this.taxRate = parsed / 100;
+    }
+  }
+
+  calculateTax(isIn) {
+    const baseValue = this.evaluateExpression();
+    if (baseValue === null) {
+      this.expression = 'Error';
+    } else {
+      const result = isIn 
+        ? Math.floor(baseValue * (1 + this.taxRate))
+        : Math.ceil(baseValue / (1 + this.taxRate));
+      this.expression = String(result);
+    }
+    this.updateDisplay();
+  }
+
+  calculateModulo() {
+    try {
+      const parts = this.expression.split('/');
+      if (parts.length !== 2) throw new Error('Invalid format');
+      
+      const dividend = new Function(`return ${parts[0]}`)();
+      const divisor = new Function(`return ${parts[1]}`)();
+      
+      if (divisor === 0) throw new Error('Division by zero');
+
+      const quotient = Math.floor(dividend / divisor);
+      const remainder = dividend % divisor;
+      this.expression = `${quotient} 余り ${remainder}`;
+    } catch {
+      this.expression = 'Error';
+    }
+    this.updateDisplay();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const displayElement = document.getElementById('display');
+  const buttonsContainer = document.querySelector('.buttons');
+  const calculator = new Calculator(displayElement);
+
+  buttonsContainer.addEventListener('click', (event) => {
+    const target = event.target;
+    if (target.tagName !== 'BUTTON') return;
+
+    const action = target.dataset.action;
+    const value = target.dataset.value;
+
+    if (value) {
+      calculator.appendValue(value);
+      return;
+    }
+
+    switch (action) {
+      case 'clear':
+        calculator.clear();
+        break;
+      case 'delete':
+        calculator.deleteLast();
+        break;
+      case 'calculate':
+        calculator.calculate();
+        break;
+      case 'tax-rate':
+        calculator.setTaxRate();
+        break;
+      case 'tax-in':
+        calculator.calculateTax(true);
+        break;
+      case 'tax-out':
+        calculator.calculateTax(false);
+        break;
+      case 'modulo':
+        calculator.calculateModulo();
+        break;
+    }
+  });
+});
+</script>
+</body>
+</html>
